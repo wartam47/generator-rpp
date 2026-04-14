@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generator RPP Pembelajaran Mendalam</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- 
+        Chosen Palette: Calm Earth (Warm neutrals like stone, with a gentle teal accent)
+        Application Structure Plan: A multi-step, task-oriented wizard interface to guide the user through creating an RPP. A new "Step 0" for primary parameters is added for better workflow. The linear flow (Parameter -> Identifikasi -> Desain -> Pengalaman -> Asesmen -> Finalisasi) is more intuitive for a document creation tool than a dashboard. Each step is a self-contained form, with interactive buttons to get AI-powered suggestions, promoting ease of use and reducing cognitive load.
+        Visualization & Content Choices: The source is a template, not data. Therefore, the application is an interactive form builder. Goal: Guide user input. Method: Structured HTML forms with Tailwind CSS. Interaction: Buttons trigger JavaScript functions to provide mock AI suggestions, populating text areas. Goal: Preview and export final document. Method: JavaScript generates a structured HTML string with tables for a template-like layout, which is then used for both the innerHTML of the preview modal and for creating a Blob to export as a .doc file.
+        CONFIRMATION: NO SVG graphics used. NO Mermaid JS used.
+    -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f7f5; /* Neutral background */
+        }
+        .step-active {
+            background-color: #0bd2e0; /* Teal 600 */
+            color: white;
+        }
+        .step-active span {
+            border-color: white;
+            background-color: #0bd2e0;
+        }
+        .step-inactive {
+            background-color: #f5f5f4; /* Stone 100 */
+            color: #57534e; /* Stone 600 */
+        }
+        .step-inactive:hover {
+            background-color: #e7e5e4; /* Stone 200 */
+        }
+        .step-inactive span {
+             border-color: #a8a29e; /* Stone 400 */
+             color: #57534e; /* Stone 600 */
+        }
+        .form-input, .form-select {
+            width: 100%;
+            border-radius: 0.5rem;
+            border: 1px solid #d6d3d1;
+            padding: 0.75rem 1rem;
+            transition: all 0.2s ease-in-out;
+            background-color: white;
+        }
+        .form-select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+            background-position: right 0.5rem center;
+            background-repeat: no-repeat;
+            background-size: 1.5em 1.5em;
+            padding-right: 2.5rem;
+        }
+        .form-input:focus, .form-select:focus {
+            outline: none;
+            border-color: #14b8a6; /* Teal 500 */
+            box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.2);
+        }
+        .ai-button {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background-color: #ccfbf1; /* Teal 100 */
+            color: #134e4a; /* Teal 900 */
+            border-radius: 9999px;
+            font-weight: 500;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+        .ai-button:hover {
+            background-color: #99f6e4; /* Teal 200 */
+        }
+        .ai-button:disabled {
+            background-color: #e7e5e4;
+            color: #a8a29e;
+            cursor: not-allowed;
+        }
+        #rpp-preview-content {
+            font-family: 'Times New Roman', Times, serif;
+            background-color: white;
+            color: black;
+            padding: 2.5rem;
+            border-radius: 0.5rem;
+            border: 1px solid #d6d3d1;
+            height: 80vh;
+            overflow-y: auto;
+        }
+        #rpp-preview-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 1rem;
+        }
+        #rpp-preview-content th, #rpp-preview-content td {
+            border: 1px solid black;
+            padding: 8px;
+            text-align: left;
+            vertical-align: top;
+        }
+        #rpp-preview-content .section-title {
+            background-color: #E9ECEF;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+         #rpp-preview-content .no-border-table, #rpp-preview-content .no-border-table td {
+            border: none;
+        }
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #rpp-preview-modal, #rpp-preview-content, #rpp-preview-content * {
+                visibility: visible;
+            }
+            #rpp-preview-modal {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                height: 100%;
+                padding: 0;
+                margin: 0;
+            }
+             #modal-controls {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body class="text-stone-800">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-teal-800">Perencanaan Pembelajaran Mendalam SMP Negeri 4 Majenang</h1>
+            <p class="text-lg text-teal-800 mt-2">Created by : Wartam</p>
+        </header>
+
+        <main class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+            <aside class="lg:col-span-1">
+                <nav id="step-navigation" class="sticky top-8 bg-white p-4 rounded-lg shadow-sm">
+                    <ul class="space-y-2">
+                        <li><a href="#" data-step="0" class="step-link flex items-center gap-3 p-3 rounded-md font-semibold transition-all step-active">
+                            <span class="w-8 h-8 flex items-center justify-center rounded-full border-2 font-bold transition-all">1</span> Informasi Dasar</a></li>
+                        <li><a href="#" data-step="1" class="step-link flex items-center gap-3 p-3 rounded-md font-semibold transition-all step-inactive">
+                            <span class="w-8 h-8 flex items-center justify-center rounded-full border-2 font-bold transition-all">2</span> Identifikasi</a></li>
+                        <li><a href="#" data-step="2" class="step-link flex items-center gap-3 p-3 rounded-md font-semibold transition-all step-inactive">
+                            <span class="w-8 h-8 flex items-center justify-center rounded-full border-2 font-bold transition-all">3</span> Desain</a></li>
+                        <li><a href="#" data-step="3" class="step-link flex items-center gap-3 p-3 rounded-md font-semibold transition-all step-inactive">
+                            <span class="w-8 h-8 flex items-center justify-center rounded-full border-2 font-bold transition-all">4</span> Pengalaman</a></li>
+                        <li><a href="#" data-step="4" class="step-link flex items-center gap-3 p-3 rounded-md font-semibold transition-all step-inactive">
+                            <span class="w-8 h-8 flex items-center justify-center rounded-full border-2 font-bold transition-all">5</span> Asesmen</a></li>
+                        <li><a href="#" data-step="5" class="step-link flex items-center gap-3 p-3 rounded-md font-semibold transition-all step-inactive">
+                            <span class="w-8 h-8 flex items-center justify-center rounded-full border-2 font-bold transition-all">6</span> Finalisasi</a></li>
+                    </ul>
+                </nav>
+            </aside>
+
+            <div class="lg:col-span-3">
+                <form id="rpp-form">
+                    <!-- Step 0: Informasi Dasar -->
+                    <section id="step-0" class="step-content bg-white p-6 md:p-8 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-bold mb-6 text-teal-700">1. Informasi Dasar</h2>
+                        <p class="mb-6 text-stone-600">Mulailah dengan mengisi informasi dasar untuk Rencana Pelaksanaan Pembelajaran Anda.</p>
+                        <div class="space-y-6">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="font-semibold block mb-2">Satuan Pendidikan</label>
+                                    <input type="text" id="satuan_pendidikan" class="form-input" placeholder="Contoh : SMP Negeri 4 Majenang">
+                                </div>
+                                <div>
+                                    <label class="font-semibold block mb-2">Mata Pelajaran</label>
+                                    <select id="mata_pelajaran" class="form-select">
+                                        <option value="" disabled selected>Pilih Mata Pelajaran</option>
+                                        <optgroup label="SMP (Fase D)">
+                                            <option value="Matematika">Matematika</option>
+                                        </optgroup>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="font-semibold block mb-2">Fase / Kelas</label>
+                                    <select id="fase_kelas" class="form-select">
+                                        <option value="" disabled selected>Pilih Fase dan Kelas</option>
+                                        <optgroup label="SMP">
+                                            <option value="Fase D / Kelas 7">Fase D / Kelas 7</option>
+                                            <option value="Fase D / Kelas 8">Fase D / Kelas 8</option>
+                                            <option value="Fase D / Kelas 9">Fase D / Kelas 9</option>
+                                        </optgroup>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="font-semibold block mb-2">Alokasi Waktu</label>
+                                    <input type="text" id="alokasi_waktu" class="form-input" placeholder="Contoh: 2 Pertemuan (3 x 40 menit)">
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Step 1: Identifikasi -->
+                    <section id="step-1" class="step-content bg-white p-6 md:p-8 rounded-lg shadow-md hidden">
+                        <h2 class="text-2xl font-bold mb-6 text-teal-700">2. Identifikasi</h2>
+                        <p class="mb-6 text-stone-600">Pahami konteks peserta didik dan materi untuk merancang pembelajaran yang relevan.</p>
+                        <div class="space-y-6">
+                            <div>
+                                <label class="font-semibold block mb-2">Identifikasi Kesiapan Peserta Didik (opsional)</label>
+                                <textarea id="kesiapan_peserta_didik" class="form-input h-24"></textarea>
+                                <button type="button" class="ai-button mt-2" data-target="kesiapan_peserta_didik">💡 Dapatkan Saran AI</button>
+                            </div>
+                            <div>
+                                <label class="font-semibold block mb-2">Analisis Materi Pelajaran (opsional)</label>
+                                <textarea id="analisis_materi" class="form-input h-24" placeholder="Silahkan isi topik pembelajaran terlebih dahulu di kolom topik pembelajaran"></textarea>
+                            </div>
+                            <div>
+                                <label class="font-semibold block mb-2">Dimensi Profil Lulusan</label>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                                    <div class="flex items-center"><input type="checkbox" id="p3_1" value="Keimanan dan Ketakwaan terhadap Tuhan YME" class="h-4 w-4 rounded mr-2"><label for="p3_1">Keimanan & Ketakwaan</label></div>
+                                    <div class="flex items-center"><input type="checkbox" id="p3_2" value="Penalaran Kritis" class="h-4 w-4 rounded mr-2"><label for="p3_2">Penalaran Kritis</label></div>
+                                    <div class="flex items-center"><input type="checkbox" id="p3_3" value="Kolaborasi" class="h-4 w-4 rounded mr-2"><label for="p3_3">Kolaborasi</label></div>
+                                    <div class="flex items-center"><input type="checkbox" id="p3_4" value="Kesehatan" class="h-4 w-4 rounded mr-2"><label for="p3_4">Kesehatan</label></div>
+                                    <div class="flex items-center"><input type="checkbox" id="p3_5" value="Kewargaan" class="h-4 w-4 rounded mr-2"><label for="p3_5">Kewargaan</label></div>
+                                    <div class="flex items-center"><input type="checkbox" id="p3_6" value="Kreativitas" class="h-4 w-4 rounded mr-2"><label for="p3_6">Kreativitas</label></div>
+                                    <div class="flex items-center"><input type="checkbox" id="p3_7" value="Kemandirian" class="h-4 w-4 rounded mr-2"><label for="p3_7">Kemandirian</label></div>
+                                    <div class="flex items-center"><input type="checkbox" id="p3_8" value="Komunikasi" class="h-4 w-4 rounded mr-2"><label for="p3_8">Komunikasi</label></div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Step 2: Desain Pembelajaran -->
+                    <section id="step-2" class="step-content bg-white p-6 md:p-8 rounded-lg shadow-md hidden">
+                        <h2 class="text-2xl font-bold mb-6 text-teal-700">3. Desain Pembelajaran</h2>
+                         <p class="mb-6 text-stone-600">Rumuskan tujuan dan strategi untuk mencapai target pembelajaran.</p>
+                        <div class="space-y-6">
+                            <div>
+                                <label class="font-semibold block mb-2">Capaian Pembelajaran (opsional)</label>
+                                <textarea id="capaian_pembelajaran" class="form-input h-24" placeholder="Salin Capaian Pembelajaran (CP) dari dokumen kurikulum"></textarea>
+                            </div>
+                            <div>
+                                <label class="font-semibold block mb-2">Topik Pembelajaran</label>
+                                <input type="text" id="topik_pembelajaran" class="form-input">
+                            </div>
+                            <div>
+                                <label class="font-semibold block mb-2">Tujuan Pembelajaran</label>
+                                <textarea id="tujuan_pembelajaran" class="form-input h-24" placeholder="Klik tombol di bawah untuk membuat tujuan pembelajaran secara otomatis..."></textarea>
+                                <button type="button" class="ai-button mt-2" data-target="generate_tujuan">✨ Buat Tujuan Pembelajaran</button>
+                            </div>
+                            <div>
+                                <label class="font-semibold block mb-2">Lintas Disiplin Ilmu (opsional)</label>
+                                <textarea id="lintas_disiplin" class="form-input h-24" placeholder="Contoh: Seni Budaya (menggambar), Bahasa Indonesia (menulis laporan)"></textarea>
+                                <button type="button" class="ai-button mt-2" data-target="lintas_disiplin">💡 Dapatkan Saran AI</button>
+                            </div>
+                             <div>
+                                <label class="font-semibold block mb-2">Praktik Pedagogis (Model/Strategi/Metode pembelajaran)</label>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div>
+                                        <label for="model_pembelajaran" class="text-sm font-medium text-stone-600">Model Pembelajaran</label>
+                                        <select id="model_pembelajaran" class="form-select mt-1">
+                                            <option value="">Pilih Model</option>
+                                            <option value="Project-Based Learning (PjBL)">Project-Based Learning (PjBL)</option>
+                                            <option value="Problem-Based Learning (PBL)">Problem-Based Learning (PBL)</option>
+                                            <option value="Inquiry-Based Learning">Inquiry-Based Learning</option>
+                                            <option value="Discovery Learning">Discovery Learning</option>
+                                            <option value="Blended Learning">Blended Learning</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="strategi_pembelajaran" class="text-sm font-medium text-stone-600">Strategi Pembelajaran</label>
+                                        <select id="strategi_pembelajaran" class="form-select mt-1">
+                                             <option value="">Pilih Strategi</option>
+                                             <option value="Pembelajaran Berdiferensiasi">Pembelajaran Berdiferensiasi</option>
+                                             <option value="Pembelajaran Kolaboratif">Pembelajaran Kolaboratif</option>
+                                             <option value="Pembelajaran Kontekstual">Pembelajaran Kontekstual</option>
+                                             <option value="Pembelajaran Aktif">Pembelajaran Aktif</option>
+                                             <option value="Flipped Classroom">Flipped Classroom</option>
+                                             <option value="Gamifikasi">Gamifikasi</option>
+                                             <option value="Pengajaran Langsung">Pengajaran Langsung</option>
+                                             <option value="Pembelajaran Tematik">Pembelajaran Tematik</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="metode_pembelajaran" class="text-sm font-medium text-stone-600">Metode Pembelajaran</label>
+                                        <select id="metode_pembelajaran" class="form-select mt-1">
+                                            <option value="">Pilih Metode</option>
+                                            <option value="Diskusi Kelompok">Diskusi Kelompok</option>
+                                            <option value="Tanya Jawab">Tanya Jawab</option>
+                                            <option value="Presentasi">Presentasi</option>
+                                            <option value="Demonstrasi">Demonstrasi</option>
+                                            <option value="Resitasi">Resitasi</option>
+                                            <option value="Simulasi">Simulasi</option>
+                                            <option value="Eksperimen">Eksperimen</option>
+                                            <option value="Karya Wisata">Karya Wisata</option>
+                                            <option value="Kuis">Kuis</option>
+                                            <option value="Studi Kasus">Studi Kasus</option>
+                                            <option value="Mind Mapping">Mind Mapping</option>
+                                            <option value="Role Playing">Role Playing</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <textarea id="praktik_pedagogis_deskripsi" class="form-input h-24 mt-4" placeholder="Deskripsi atau saran dari AI akan muncul di sini..."></textarea>
+                                <button type="button" class="ai-button mt-2" data-target="praktik_pedagogis">💡 Dapatkan Saran AI</button>
+                            </div>
+                            <div>
+                                <label class="font-semibold block mb-2">Kemitraan Pembelajaran (opsional)</label>
+                                <textarea id="kemitraan_pembelajaran" class="form-input h-24"></textarea>
+                                <button type="button" class="ai-button mt-2" data-target="kemitraan_pembelajaran">💡 Dapatkan Saran AI</button>
+                            </div>
+                            <div>
+                                <label class="font-semibold block mb-2">Lingkungan Pembelajaran</label>
+                                <textarea id="lingkungan_pembelajaran" class="form-input h-24"></textarea>
+                                <button type="button" class="ai-button mt-2" data-target="lingkungan_pembelajaran">💡 Dapatkan Saran AI</button>
+                            </div>
+                            <div>
+                                <label class="font-semibold block mb-2">Pemanfaatan Digital (opsional)</label>
+                                <textarea id="pemanfaatan_digital" class="form-input h-24"></textarea>
+                                <button type="button" class="ai-button mt-2" data-target="pemanfaatan_digital">💡 Dapatkan Saran AI</button>
+                            </div>
+                        </div>
+                    </section>
+                    
+                    <!-- Step 3: Pengalaman Belajar -->
+                    <section id="step-3" class="step-content bg-white p-6 md:p-8 rounded-lg shadow-md hidden">
+                         <h2 class="text-2xl font-bold mb-6 text-teal-700">4. Pengalaman Belajar</h2>
+                         <p class="mb-6 text-stone-600">Rancang alur kegiatan yang bermakna dari awal hingga akhir.</p>
+                        <div class="space-y-6">
+                            <div class="p-4 border border-stone-200 rounded-lg">
+                                <h3 class="font-bold text-lg mb-2">Kegiatan Awal</h3>
+                                <textarea id="kegiatan_awal" class="form-input h-28" placeholder="Deskripsikan kegiatan pembuka..."></textarea>
+                                <div class="flex flex-wrap gap-2 mt-2">
+                                    <button type="button" class="ai-button" data-target="kegiatan_awal">✨ Buat Rencana Kegiatan</button>
+                                    <button type="button" class="ai-button" data-target="generate_icebreaker">🧊 Hasilkan Ide Pemecah Suasana</button>
+                                </div>
+                            </div>
+                            
+                            <div class="p-4 border border-stone-200 rounded-lg">
+                                <h3 class="font-bold text-lg">INTI (opsional)</h3>
+                                <p class="text-sm text-stone-700 mt-1">Pada tahap ini, siswa aktif terlibat dalam pengalaman belajar memahami, mengaplikasi, dan merefleksi. Guru menerapkan prinsip pembelajaran berkesadaran, bermakna, menyenangkan untuk mencapai tujuan pembelajaran. Pengalaman belajar tidak harus dilaksanakan dalam satu kali pertemuan.</p>
+                            </div>
+                            
+                            <div class="p-4 border border-stone-200 rounded-lg">
+                                <label for="kegiatan_memahami" class="font-semibold block mb-2">Memahami <span class="font-normal text-sm">(prinsip: berkesadaran, bermakna, dan/atau menggembirakan)</span></label>
+                                <textarea id="kegiatan_memahami" class="form-input h-28" placeholder="Tuliskan kegiatan yang memfasilitasi peserta didik untuk terlibat aktif mengonstruksi pengetahuan..."></textarea>
+                                <button type="button" class="ai-button mt-2" data-target="kegiatan_memahami">💡 Dapatkan Saran AI</button>
+                            </div>
+            
+                            <div class="p-4 border border-stone-200 rounded-lg">
+                                <label for="kegiatan_mengaplikasi" class="font-semibold block mb-2">Mengaplikasi <span class="font-normal text-sm">(prinsip: berkesadaran, bermakna, dan/atau menggembirakan)</span></label>
+                                <textarea id="kegiatan_mengaplikasi" class="form-input h-28" placeholder="Tuliskan kegiatan yang mengondisikan pengalaman belajar yang menunjukan aktivitas peserta didik mengaplikasi pemahaman..."></textarea>
+                                <button type="button" class="ai-button mt-2" data-target="kegiatan_mengaplikasi">💡 Dapatkan Saran AI</button>
+                            </div>
+                            
+                            <div class="p-4 border border-stone-200 rounded-lg">
+                                <label for="kegiatan_merefleksi" class="font-semibold block mb-2">Merefleksi <span class="font-normal text-sm">(prinsip: berkesadaran, bermakna, dan/atau menggembirakan)</span></label>
+                                <textarea id="kegiatan_merefleksi" class="form-input h-28" placeholder="Tuliskan kegiatan yang mampu memfasilitasi peserta didik..."></textarea>
+                                <button type="button" class="ai-button mt-2" data-target="kegiatan_merefleksi">💡 Dapatkan Saran AI</button>
+                            </div>
+            
+                            <div class="p-4 border border-stone-200 rounded-lg">
+                                <h3 class="font-bold text-lg mb-2">Kegiatan Penutup</h3>
+                                <textarea id="kegiatan_penutup" class="form-input h-28" placeholder="Deskripsikan kegiatan penutup..."></textarea>
+                                <button type="button" class="ai-button mt-2" data-target="kegiatan_penutup">💡 Dapatkan Saran AI</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Step 4: Asesmen -->
+                    <section id="step-4" class="step-content bg-white p-6 md:p-8 rounded-lg shadow-md hidden">
+                        <h2 class="text-2xl font-bold mb-6 text-teal-700">5. Asesmen</h2>
+                        <p class="mb-6 text-stone-600">Tentukan cara mengukur ketercapaian tujuan pembelajaran di setiap tahapannya.</p>
+                        <div class="space-y-8">
+                             <div class="p-4 border border-stone-200 rounded-lg">
+                                <h3 class="font-bold text-lg mb-2">Asesmen Awal (Diagnostik)</h3>
+                                <textarea id="asesmen_awal" class="form-input h-24" placeholder="berikut ini hanya saran, bapak/ibu tetap bisa mencari ide lain."></textarea>
+                                <div class="flex flex-wrap gap-2 mt-2">
+                                    <button type="button" class="ai-button" data-target="asesmen_awal">💡 Dapatkan Saran Teknik</button>
+                                    <button type="button" class="ai-button" data-target="generate_soal_awal">✍️ Buat Contoh Soal</button>
+                                </div>
+                            </div>
+                             <div class="p-4 border border-stone-200 rounded-lg">
+                                <h3 class="font-bold text-lg mb-2">Asesmen Proses (Formatif)</h3>
+                                <textarea id="asesmen_proses" class="form-input h-24" placeholder="berikut ini hanya saran, bapak/ibu tetap bisa mencari ide lain."></textarea>
+                                <div class="flex flex-wrap gap-2 mt-2">
+                                    <button type="button" class="ai-button" data-target="asesmen_proses">💡 Dapatkan Saran Teknik</button>
+                                    <button type="button" class="ai-button" data-target="generate_soal_proses">✍️ Buat Contoh Soal</button>
+                                </div>
+                            </div>
+                             <div class="p-4 border border-stone-200 rounded-lg">
+                                <h3 class="font-bold text-lg mb-2">Asesmen Akhir (Sumatif)</h3>
+                                <textarea id="asesmen_akhir" class="form-input h-24" placeholder="berikut ini hanya saran, bapak/ibu tetap bisa mencari ide lain."></textarea>
+                                <div class="flex flex-wrap gap-2 mt-2">
+                                    <button type="button" class="ai-button" data-target="asesmen_akhir">💡 Dapatkan Saran Teknik</button>
+                                    <button type="button" class="ai-button" data-target="generate_soal_akhir">✍️ Buat Contoh Soal</button>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    
+                    <!-- Step 5: Finalisasi -->
+                    <section id="step-5" class="step-content bg-white p-6 md:p-8 rounded-lg shadow-md hidden">
+                        <h2 class="text-2xl font-bold mb-6 text-teal-700">6. Finalisasi & Pratinjau</h2>
+                        <p class="mb-6 text-stone-600">Lengkapi detail pengesahan dan lihat hasil akhir RPP Anda.</p>
+                        <div class="space-y-6">
+                            <div>
+                                <label class="font-semibold block mb-2">Tempat & Tanggal</label>
+                                <input type="text" id="tempat_tanggal" class="form-input" placeholder="Contoh: Majenang, 21 Agustus 2025">
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                <div class="space-y-2">
+                                    <label class="font-semibold block">Kepala Sekolah</label>
+                                    <input type="text" id="nama_kepsek" class="form-input" placeholder="Nama Lengkap">
+                                    <input type="text" id="nip_kepsek" class="form-input" placeholder="NIP (jika ada)">
+                                </div>
+                                <div class="space-y-2">
+                                    <label class="font-semibold block">Guru</label>
+                                    <input type="text" id="nama_guru" class="form-input" placeholder="Nama Lengkap">
+                                    <input type="text" id="nip_guru" class="form-input" placeholder="NIP (jika ada)">
+                                </div>
+                            </div>
+                            <div class="text-center pt-4">
+                                <button type="button" id="generate-rpp-btn" class="w-full md:w-auto bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-8 rounded-lg text-lg transition-all">
+                                    ✨ Buat Perencanaan Pembelajaran!
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </form>
+
+                 <div class="flex justify-between mt-8">
+                    <button id="prev-btn" class="bg-stone-300 hover:bg-stone-400 text-stone-800 font-bold py-2 px-6 rounded-lg transition-all disabled:opacity-50" disabled>Sebelumnya</button>
+                    <button id="next-btn" class="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-6 rounded-lg transition-all">Selanjutnya</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal for RPP Preview -->
+    <div id="rpp-preview-modal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-stone-100 rounded-lg shadow-2xl w-full max-w-5xl">
+            <div id="modal-controls" class="p-4 flex justify-between items-center border-b border-stone-300">
+                <h3 class="text-xl font-bold text-teal-800">Pratinjau RPP</h3>
+                <div class="flex items-center gap-2">
+                     <button id="print-rpp-btn" class="bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 px-4 rounded-lg transition-all">Cetak</button>
+                     <button id="download-rpp-btn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg transition-all">Unduh (.doc)</button>
+                     <button id="close-modal-btn" class="bg-stone-500 hover:bg-stone-600 text-white font-bold py-2 px-4 rounded-lg transition-all">Tutup</button>
+                </div>
+            </div>
+            <div id="rpp-preview-content" class="p-6 md:p-10">
+                <!-- RPP content will be injected here by JavaScript -->
+            </div>
+        </div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // --- KONFIGURASI & STATE ---
+    let currentStep = 0;
+    const totalSteps = 6;
+    const API_KEY = 'AIzaSyBxFs88tFPFAjsPzn0vC1FbBHsHWujNxZ0'; // Kunci API diintegrasikan di sini
+    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${API_KEY}`;
+
+    // --- PEMILIH ELEMEN ---
+    const stepContents = document.querySelectorAll('.step-content');
+    const stepLinks = document.querySelectorAll('.step-link');
+    const nextBtn = document.getElementById('next-btn');
+    const prevBtn = document.getElementById('prev-btn');
+    const aiButtons = document.querySelectorAll('.ai-button');
+    const generateRppBtn = document.getElementById('generate-rpp-btn');
+    const modal = document.getElementById('rpp-preview-modal');
+    const closeModalBtn = document.getElementById('close-modal-btn');
+    const previewContent = document.getElementById('rpp-preview-content');
+    const downloadBtn = document.getElementById('download-rpp-btn');
+    const printBtn = document.getElementById('print-rpp-btn');
+
+    // --- FUNGSI-FUNGSI ---
+
+    /**
+     * Menampilkan langkah yang ditentukan dan memperbarui UI navigasi.
+     * @param {number} stepIndex - Indeks langkah yang akan ditampilkan.
+     */
+    const showStep = (stepIndex) => {
+        stepContents.forEach(content => content.classList.add('hidden'));
+        stepContents[stepIndex].classList.remove('hidden');
+
+        stepLinks.forEach((link, index) => {
+            if (index === stepIndex) {
+                link.classList.remove('step-inactive');
+                link.classList.add('step-active');
+            } else {
+                link.classList.remove('step-active');
+                link.classList.add('step-inactive');
+            }
+        });
+
+        prevBtn.disabled = stepIndex === 0;
+        nextBtn.disabled = stepIndex === totalSteps - 1;
+        nextBtn.textContent = stepIndex === totalSteps - 2 ? 'Ke Finalisasi' : 'Selanjutnya';
+    };
+
+    /**
+     * Membuat prompt untuk model AI berdasarkan target dan konteks.
+     * @param {string} targetId - ID elemen target.
+     * @param {object} context - Data formulir untuk konteks.
+     * @returns {string} Prompt yang akan dikirim ke API.
+     */
+    const createPrompt = (targetId, context) => {
+        const { subject, topic, model, objectives } = context;
+        const baseInstruction = "Anda adalah asisten ahli dalam pembuatan RPP Kurikulum Merdeka untuk jenjang SMP. Berikan jawaban yang ringkas, praktis, dan dalam format poin atau daftar bernomor jika sesuai. Gunakan Bahasa Indonesia.";
+
+        const prompts = {
+            kesiapan_peserta_didik: `Analisis singkat kemungkinan kesiapan peserta didik SMP untuk topik "${topic}" dalam mata pelajaran "${subject}".`,
+            lintas_disiplin: `Sarankan 2-3 ide lintas disiplin ilmu yang relevan untuk topik "${topic}" dalam mata pelajaran "${subject}" untuk siswa SMP.`,
+            praktik_pedagogis: `Jelaskan secara singkat dalam 3-5 langkah bagaimana menerapkan model pembelajaran "${model || 'Project-Based Learning'}" untuk topik "${topic}" di kelas SMP.`,
+            kemitraan_pembelajaran: `Berikan 2 ide kemitraan pembelajaran (misalnya dengan komunitas atau profesional) untuk topik "${topic}".`,
+            lingkungan_pembelajaran: `Deskripsikan 3 elemen lingkungan pembelajaran yang ideal (fisik dan non-fisik) untuk mendukung pembelajaran topik "${topic}".`,
+            pemanfaatan_digital: `Sebutkan 2-3 ide pemanfaatan teknologi digital untuk pembelajaran topik "${topic}" dalam mata pelajaran "${subject}".`,
+            kegiatan_awal: `Tuliskan 3-4 langkah untuk kegiatan awal pembelajaran topik "${topic}" dalam mata pelajaran "${subject}" untuk SMP.`,
+            generate_icebreaker: `Berikan 2 ide icebreaker (pemecah suasana) yang kreatif dan singkat (1-2 menit) untuk memulai pelajaran tentang "${topic}" di kelas SMP.`,
+            kegiatan_memahami: `Berikan satu contoh kegiatan inti pada tahap 'Memahami' untuk topik "${topic}".`,
+            kegiatan_mengaplikasi: `Berikan satu contoh kegiatan inti pada tahap 'Mengaplikasi' untuk topik "${topic}".`,
+            kegiatan_merefleksi: `Berikan satu contoh kegiatan inti pada tahap 'Merefleksi' untuk topik "${topic}".`,
+            kegiatan_penutup: `Tuliskan 3 langkah untuk kegiatan penutup pembelajaran topik "${topic}".`,
+            asesmen_awal: `Berikan contoh teknik dan tujuan untuk asesmen awal (diagnostik) pada topik "${topic}".`,
+            generate_soal_awal: `Buatkan 2-3 soal diagnostik (pilihan ganda atau isian singkat) untuk mengukur pemahaman awal siswa SMP tentang topik "${topic}" sebelum pembelajaran dimulai.`,
+            asesmen_proses: `Berikan contoh teknik dan tujuan untuk asesmen proses (formatif) pada topik "${topic}".`,
+            generate_soal_proses: `Berdasarkan tujuan pembelajaran: "${objectives}", buatkan 2 contoh soal atau tugas formatif untuk memantau kemajuan siswa terkait topik "${topic}".`,
+            asesmen_akhir: `Berikan contoh teknik dan tujuan untuk asesmen akhir (sumatif) pada topik "${topic}".`,
+            generate_soal_akhir: `Berdasarkan tujuan pembelajaran: "${objectives}", buatkan 2 soal esai singkat untuk asesmen sumatif mengenai topik "${topic}".`,
+            generate_tujuan: `Buatkan 3-4 tujuan pembelajaran untuk topik "${topic}" pada mata pelajaran "${subject}" untuk kelas SMP. Gunakan format yang jelas dan terukur, misalnya menggunakan prinsip ABCD (Audience, Behavior, Condition, Degree) jika memungkinkan.`
+        };
+
+        return `${baseInstruction}\n\nPERMINTAAN: ${prompts[targetId] || 'Berikan saran umum tentang praktik terbaik dalam pengajaran.'}`;
+    };
+
+    /**
+     * Mengambil saran dari API AI generatif dengan penanganan coba lagi (retry).
+     * @param {string} prompt - Prompt yang akan dikirim ke API.
+     * @param {number} retries - Jumlah percobaan ulang yang tersisa.
+     * @param {number} delay - Waktu tunda sebelum mencoba lagi.
+     * @returns {Promise<string>} Saran yang dihasilkan AI.
+     */
+    async function fetchWithRetry(prompt, retries = 3, delay = 1000) {
+        try {
+            const payload = {
+                contents: [{
+                    parts: [{ text: prompt }]
+                }],
+                generationConfig: {
+                    temperature: 0.7,
+                    maxOutputTokens: 350,
+                }
+            };
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const result = await response.json();
+            if (result.candidates && result.candidates.length > 0 && result.candidates[0].content.parts) {
+                return result.candidates[0].content.parts[0].text;
+            } else {
+                console.warn("Struktur respons AI tidak terduga:", result);
+                return "Tidak ada saran yang diterima dari AI. Coba sesuaikan input Anda.";
+            }
+        } catch (error) {
+            console.error('API call failed:', error);
+            if (retries > 0) {
+                await new Promise(res => setTimeout(res, delay));
+                return fetchWithRetry(prompt, retries - 1, delay * 2); // Exponential backoff
+            }
+            return "Gagal mendapatkan saran dari AI setelah beberapa kali mencoba. Periksa koneksi atau kunci API Anda.";
+        }
+    }
+
+    /**
+     * Mengumpulkan semua data formulir dan menghasilkan string HTML lengkap untuk dokumen RPP.
+     * @returns {string} Konten HTML dari RPP.
+     */
+    const generateRPPHTML = () => {
+        const getValue = (id) => document.getElementById(id).value || ' - ';
+        const getTextAreaValue = (id) => getValue(id).replace(/\n/g, '<br>');
+
+        const p3Checkboxes = document.querySelectorAll('input[id^="p3_"]:checked');
+        let p3List = '<ul>';
+        if (p3Checkboxes.length > 0) {
+            p3Checkboxes.forEach(cb => { p3List += `<li>${cb.value}</li>`; });
+        } else {
+            p3List += '<li> - </li>';
+        }
+        p3List += '</ul>';
+
+        const data = {
+            satuan_pendidikan: getValue('satuan_pendidikan'),
+            mata_pelajaran: getValue('mata_pelajaran'),
+            fase_kelas: getValue('fase_kelas'),
+            alokasi_waktu: getValue('alokasi_waktu'),
+            kesiapan_peserta_didik: getTextAreaValue('kesiapan_peserta_didik'),
+            analisis_materi: getTextAreaValue('analisis_materi'),
+            dimensi_profil_lulusan: p3List,
+            capaian_pembelajaran: getTextAreaValue('capaian_pembelajaran'),
+            topik_pembelajaran: getValue('topik_pembelajaran'),
+            lintas_disiplin: getTextAreaValue('lintas_disiplin'),
+            tujuan_pembelajaran: getTextAreaValue('tujuan_pembelajaran'),
+            model_pembelajaran: getValue('model_pembelajaran'),
+            strategi_pembelajaran: getValue('strategi_pembelajaran'),
+            metode_pembelajaran: getValue('metode_pembelajaran'),
+            praktik_pedagogis_deskripsi: getTextAreaValue('praktik_pedagogis_deskripsi'),
+            kemitraan_pembelajaran: getTextAreaValue('kemitraan_pembelajaran'),
+            lingkungan_pembelajaran: getTextAreaValue('lingkungan_pembelajaran'),
+            pemanfaatan_digital: getTextAreaValue('pemanfaatan_digital'),
+            kegiatan_awal: getTextAreaValue('kegiatan_awal'),
+            kegiatan_memahami: getTextAreaValue('kegiatan_memahami'),
+            kegiatan_mengaplikasi: getTextAreaValue('kegiatan_mengaplikasi'),
+            kegiatan_merefleksi: getTextAreaValue('kegiatan_merefleksi'),
+            kegiatan_penutup: getTextAreaValue('kegiatan_penutup'),
+            asesmen_awal: getTextAreaValue('asesmen_awal'),
+            asesmen_proses: getTextAreaValue('asesmen_proses'),
+            asesmen_akhir: getTextAreaValue('asesmen_akhir'),
+            tempat_tanggal: getValue('tempat_tanggal'),
+            nama_kepsek: getValue('nama_kepsek'),
+            nip_kepsek: getValue('nip_kepsek'),
+            nama_guru: getValue('nama_guru'),
+            nip_guru: getValue('nip_guru'),
+        };
+
+        return `
+            <div style="text-align: center; margin-bottom: 2rem;">
+                <h2 style="font-size: 1.5rem; font-weight: bold;">RENCANA PELAKSANAAN PEMBELAJARAN (RPP)</h2>
+                <h3 style="font-size: 1.25rem; font-weight: bold;">PEMBELAJARAN MENDALAM</h3>
+            </div>
+            <table class="no-border-table" style="margin-bottom: 2rem;">
+                <tr><td style="width: 200px;">Satuan Pendidikan</td><td>: ${data.satuan_pendidikan}</td></tr>
+                <tr><td>Mata Pelajaran</td><td>: ${data.mata_pelajaran}</td></tr>
+                <tr><td>Fase / Kelas</td><td>: ${data.fase_kelas}</td></tr>
+                <tr><td>Topik Pembelajaran</td><td>: ${data.topik_pembelajaran}</td></tr>
+                <tr><td>Alokasi Waktu</td><td>: ${data.alokasi_waktu}</td></tr>
+            </table>
+            <table>
+                <tr><td colspan="2" class="section-title">A. IDENTIFIKASI</td></tr>
+                <tr><td style="width: 30%;">Kesiapan Peserta Didik</td><td>${data.kesiapan_peserta_didik}</td></tr>
+                <tr><td>Analisis Materi Pelajaran</td><td>${data.analisis_materi}</td></tr>
+                <tr><td>Dimensi Profil Lulusan</td><td>${data.dimensi_profil_lulusan}</td></tr>
+            </table>
+            <table>
+                <tr><td colspan="2" class="section-title">B. DESAIN PEMBELAJARAN</td></tr>
+                <tr><td style="width: 30%;">Capaian Pembelajaran</td><td>${data.capaian_pembelajaran}</td></tr>
+                <tr><td>Lintas Disiplin Ilmu</td><td>${data.lintas_disiplin}</td></tr>
+                <tr><td>Tujuan Pembelajaran</td><td>${data.tujuan_pembelajaran}</td></tr>
+                <tr>
+                    <td>Praktik Pedagogis</td>
+                    <td>
+                        <b>Model:</b> ${data.model_pembelajaran}<br>
+                        <b>Strategi:</b> ${data.strategi_pembelajaran}<br>
+                        <b>Metode:</b> ${data.metode_pembelajaran}<br>
+                        <b>Deskripsi:</b><br>${data.praktik_pedagogis_deskripsi}
+                    </td>
+                </tr>
+                <tr><td>Kemitraan Pembelajaran</td><td>${data.kemitraan_pembelajaran}</td></tr>
+                <tr><td>Lingkungan Pembelajaran</td><td>${data.lingkungan_pembelajaran}</td></tr>
+                <tr><td>Pemanfaatan Digital</td><td>${data.pemanfaatan_digital}</td></tr>
+            </table>
+            <table>
+                <tr><td colspan="2" class="section-title">C. PENGALAMAN BELAJAR</td></tr>
+                <tr><td style="width: 30%;">Kegiatan Awal</td><td>${data.kegiatan_awal}</td></tr>
+                <tr>
+                    <td>Kegiatan Inti</td>
+                    <td>
+                        <b>Memahami:</b><br>${data.kegiatan_memahami}<br><br>
+                        <b>Mengaplikasi:</b><br>${data.kegiatan_mengaplikasi}<br><br>
+                        <b>Merefleksi:</b><br>${data.kegiatan_merefleksi}
+                    </td>
+                </tr>
+                <tr><td>Kegiatan Penutup</td><td>${data.kegiatan_penutup}</td></tr>
+            </table>
+            <table>
+                <tr><td colspan="2" class="section-title">D. ASESMEN</td></tr>
+                <tr><td style="width: 30%;">Asesmen Awal (Diagnostik)</td><td>${data.asesmen_awal}</td></tr>
+                <tr><td>Asesmen Proses (Formatif)</td><td>${data.asesmen_proses}</td></tr>
+                <tr><td>Asesmen Akhir (Sumatif)</td><td>${data.asesmen_akhir}</td></tr>
+            </table>
+            <div style="margin-top: 3rem; width: 100%; display: table;">
+                <div style="display: table-row;">
+                    <div style="display: table-cell; width: 50%; text-align: center;">
+                        <p>Mengetahui,</p>
+                        <p>Kepala Sekolah</p>
+                        <br><br><br><br>
+                        <p style="font-weight: bold; text-decoration: underline;">${data.nama_kepsek}</p>
+                        <p>NIP. ${data.nip_kepsek}</p>
+                    </div>
+                    <div style="display: table-cell; width: 50%; text-align: center;">
+                        <p>${data.tempat_tanggal}</p>
+                        <p>Guru Mata Pelajaran</p>
+                        <br><br><br><br>
+                        <p style="font-weight: bold; text-decoration: underline;">${data.nama_guru}</p>
+                        <p>NIP. ${data.nip_guru}</p>
+                    </div>
+                </div>
+            </div>
+        `;
+    };
+
+    // --- EVENT LISTENERS ---
+
+    nextBtn.addEventListener('click', () => {
+        if (currentStep < totalSteps - 1) {
+            currentStep++;
+            showStep(currentStep);
+        }
+    });
+
+    prevBtn.addEventListener('click', () => {
+        if (currentStep > 0) {
+            currentStep--;
+            showStep(currentStep);
+        }
+    });
+
+    stepLinks.forEach(link => {
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+            const step = parseInt(e.currentTarget.dataset.step);
+            currentStep = step;
+            showStep(currentStep);
+        });
+    });
+
+    aiButtons.forEach(button => {
+        button.addEventListener('click', async () => {
+            const targetId = button.dataset.target;
+            
+            // Tentukan textarea target berdasarkan targetId
+            let targetTextarea;
+            const targetMapping = {
+                generate_tujuan: 'tujuan_pembelajaran',
+                generate_icebreaker: 'kegiatan_awal',
+                generate_soal_awal: 'asesmen_awal',
+                generate_soal_proses: 'asesmen_proses',
+                generate_soal_akhir: 'asesmen_akhir',
+                praktik_pedagogis: 'praktik_pedagogis_deskripsi'
+            };
+            targetTextarea = document.getElementById(targetMapping[targetId] || targetId);
+
+            const context = {
+                subject: document.getElementById('mata_pelajaran').value || 'Mata Pelajaran Umum',
+                topic: document.getElementById('topik_pembelajaran').value || '[Topik Belum Diisi]',
+                model: document.getElementById('model_pembelajaran').value,
+                objectives: document.getElementById('tujuan_pembelajaran').value || '[Tujuan Pembelajaran Belum Dibuat]'
+            };
+
+            const originalText = button.innerHTML;
+            button.innerHTML = `<span>Memuat...</span>`;
+            button.disabled = true;
+
+            const prompt = createPrompt(targetId, context);
+            const suggestion = await fetchWithRetry(prompt);
+            
+            // Untuk beberapa fitur, kita tambahkan ke konten yang ada, bukan menimpanya
+            if (['generate_icebreaker', 'generate_soal_awal', 'generate_soal_proses', 'generate_soal_akhir'].includes(targetId)) {
+                targetTextarea.value += `\n\n--- Saran AI ---\n${suggestion}`;
+            } else {
+                targetTextarea.value = suggestion;
+            }
+
+            button.innerHTML = originalText;
+            button.disabled = false;
+        });
+    });
+
+    generateRppBtn.addEventListener('click', () => {
+        previewContent.innerHTML = generateRPPHTML();
+        modal.classList.remove('hidden');
+    });
+
+    closeModalBtn.addEventListener('click', () => {
+        modal.classList.add('hidden');
+    });
+    
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            modal.classList.add('hidden');
+        }
+    });
+
+    downloadBtn.addEventListener('click', () => {
+        const header = "<html xmlns:o='urn:schemas-microsoft-com:office:office' "+
+            "xmlns:w='urn:schemas-microsoft-com:office:word' "+
+            "xmlns='http://www.w3.org/TR/REC-html40'>"+
+            "<head><meta charset='utf-8'><title>RPP</title></head><body>";
+        const footer = "</body></html>";
+        const sourceHTML = header + generateRPPHTML() + footer;
+        const source = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(sourceHTML);
+        const fileDownload = document.createElement("a");
+        document.body.appendChild(fileDownload);
+        fileDownload.href = source;
+        const mataPelajaran = document.getElementById('mata_pelajaran').value || 'RPP';
+        fileDownload.download = `RPP_${mataPelajaran.replace(/ /g, '_')}.doc`;
+        fileDownload.click();
+        document.body.removeChild(fileDownload);
+    });
+
+    printBtn.addEventListener('click', () => {
+        window.print();
+    });
+
+    // --- INISIALISASI ---
+    showStep(currentStep);
+});
+</script>
+
+</body>
+</html>
